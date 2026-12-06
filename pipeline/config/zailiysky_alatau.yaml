@@ -1,0 +1,47 @@
+# Region: Заилийский Алатау (Trans-Ili Alatau), Almaty.
+#
+# The range runs ~350 km W-E from the Kastek pass / Shamalgan river area
+# (~75.5E) to the Chilik (Shilik) river gorge and the Bartogay reservoir
+# (~78.5-78.9E). The southern slopes go down to the Chon-Kemin and Chilik
+# valleys (~42.65N, partly in Kyrgyzstan); the northern foothills and Almaty
+# reach ~43.45N. The original estimate (lon 75.5-78.6, lat 42.7-43.5) cut off
+# the eastern end of the range and the Chon-Kemin valley floor, so the bbox
+# is widened slightly. Graph tiles are 1x1 degree, so the built tile set is
+# E075-E078 x N42-N43 (8 tiles, lon 75..79, lat 42..44) either way.
+#
+# NOTE: the southern half of the N42 tiles (Issyk-Kul, Chon-Kemin) lies in
+# Kyrgyzstan; add kyrgyzstan-latest.osm.pbf to `osm` to get it.
+region:
+  name: zailiysky_alatau
+  title: "Заилийский Алатау"
+  bbox: [75.4, 42.6, 78.9, 43.6]   # [min_lon, min_lat, max_lon, max_lat]
+
+# One or more extracts. `url` is used by `cordgraph build` to download the
+# file if it does not exist yet.
+osm:
+  - path: data/osm/kazakhstan-latest.osm.pbf
+    url: https://download.geofabrik.de/asia/kazakhstan-latest.osm.pbf
+  # - path: data/osm/kyrgyzstan-latest.osm.pbf
+  #   url: https://download.geofabrik.de/asia/kyrgyzstan-latest.osm.pbf
+
+dem:
+  dir: data/dem
+  # Order of preference per 1x1 degree DEM tile.
+  sources: [copernicus30, srtm1_skadi]
+
+output:
+  dir: build/zailiysky_alatau
+
+# Everything below is optional; defaults are in cordgraph/config.py.
+graph:
+  max_edge_length_m: 400        # longer edges are split at existing vertices
+  include_osm_ids: true         # NOID/EWAY sections (8 bytes/node + 8 bytes/edge)
+  grid_size: 128                # spatial index cells per tile side
+
+elevation:
+  hysteresis_m: 5.0             # BRouter uses 10 m for SRTM 3", 5 m for 1" data
+  sample_step_m: 15.0           # densify segments for elevation statistics
+  grade_window_m: 60.0          # horizontal window for max grade
+
+compression:
+  level: 9
