@@ -1,0 +1,149 @@
+{
+  "format": "CRDG",
+  "format_version": "1.0",
+  "generator": "cordgraph 1.0.0",
+  "region": {
+    "name": "test",
+    "title": "test",
+    "bbox": [
+      76.5,
+      43.0,
+      78.5,
+      43.5
+    ]
+  },
+  "dataset_id": "fd0b2ba6e61d8871",
+  "osm_timestamp": null,
+  "build_timestamp": "2026-05-28T20:26:40Z",
+  "osm_sources": [
+    {
+      "file": "test.osm",
+      "timestamp": null
+    }
+  ],
+  "dem_sources": [
+    "copernicus30"
+  ],
+  "params": {
+    "max_edge_length_m": 200.0,
+    "hysteresis_m": 5.0,
+    "sample_step_m": 15.0,
+    "grade_window_m": 60.0,
+    "grid_size": 32,
+    "highway": [
+      "bridleway",
+      "cycleway",
+      "footway",
+      "living_street",
+      "path",
+      "pedestrian",
+      "primary",
+      "primary_link",
+      "residential",
+      "road",
+      "secondary",
+      "secondary_link",
+      "service",
+      "steps",
+      "tertiary",
+      "tertiary_link",
+      "track",
+      "unclassified",
+      "via_ferrata"
+    ]
+  },
+  "tiles": [
+    {
+      "name": "E076_N43",
+      "tile_id": 48136,
+      "lon": 76,
+      "lat": 43,
+      "bbox": [
+        76,
+        43,
+        77,
+        44
+      ],
+      "file": "E076_N43.crdg",
+      "size": 5176,
+      "sha256": "5afb9730577b059d1135ccb53897a1d4c23cdae621ea86804addce1ac79ffb9f",
+      "compressed": {
+        "file": "E076_N43.crdg.deflate",
+        "encoding": "deflate-raw",
+        "size": 463,
+        "sha256": "4f9adfacabee9a49673a241123cbf2ecd3e3a7709e8442e4b4e0e2b3ea22274d"
+      },
+      "nodes": 5,
+      "edges": 5
+    },
+    {
+      "name": "E077_N43",
+      "tile_id": 48137,
+      "lon": 77,
+      "lat": 43,
+      "bbox": [
+        77,
+        43,
+        78,
+        44
+      ],
+      "file": "E077_N43.crdg",
+      "size": 5600,
+      "sha256": "7f04d0c8aebbab60330b231f833f03eb4951b7b6a142b0ee78f9d16766bafdcd",
+      "compressed": {
+        "file": "E077_N43.crdg.deflate",
+        "encoding": "deflate-raw",
+        "size": 656,
+        "sha256": "7d33254a709fe961916c884eb7c210249edff5a43c2bacd0e7c9b7eedb10a683"
+      },
+      "nodes": 9,
+      "edges": 8
+    },
+    {
+      "name": "E078_N43",
+      "tile_id": 48138,
+      "lon": 78,
+      "lat": 43,
+      "bbox": [
+        78,
+        43,
+        79,
+        44
+      ],
+      "file": "E078_N43.crdg",
+      "size": 4760,
+      "sha256": "25fc2ad5e1ae57bc0646815a23437d0d00a65d9e1bda74bdbad83b34656c03bb",
+      "compressed": {
+        "file": "E078_N43.crdg.deflate",
+        "encoding": "deflate-raw",
+        "size": 297,
+        "sha256": "654e926b6bcf3e2f7a50417d540570741af8fa91c688bf20b548e084f89926b8"
+      },
+      "nodes": 2,
+      "edges": 1
+    }
+  ],
+  "build_stats": {
+    "ways_highway": 8,
+    "ways_rejected_filter": 2,
+    "ways_outside": 0,
+    "ways_kept": 6,
+    "ways_duplicate": 0,
+    "vertices_missing_location": 0,
+    "tagged_nodes": 1,
+    "hiking_route_ways": 1,
+    "way_pieces": 6,
+    "tile_border_crossings": 1,
+    "closed_loops_split": 1,
+    "long_edge_split_nodes": 4,
+    "nodes": 16,
+    "edges": 13,
+    "vertices": 31,
+    "edges_crossing_tiles": 1,
+    "seconds": {
+      "osm": 0.0,
+      "graph_and_elevation": 0.0,
+      "write": 0.0
+    }
+  }
+}
