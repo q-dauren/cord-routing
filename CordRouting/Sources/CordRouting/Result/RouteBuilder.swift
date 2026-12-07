@@ -15,16 +15,36 @@ enum RouteBuilder {
         return ascent
     }
 
-    /// Walking time by Tobler's hiking function, as BRouter does in foot mode (`validForFoot`):
-    /// v = vmax · exp(−3.5 · |s + 0.05|), s = Δh/Δd per segment of the route line (0 where elevation is missing).
-    static func toblerSeconds(_ pts: [RoutePoint], vmaxKmh: Double) -> Double {
-        var t = 0.0
-        for k in 1..<max(pts.count, 1) {
-            let a = pts[k - 1], b = pts[k]
+    /// BRouter's travel-time elevation buffer (`StdPath.calcIncline`, v1.7.10): dead zone ±3 m, decay length 100 m.
+    static let inclineDeadZoneM = 3.0
+    static let inclineDecayM = 100.0
+
+    /// Walking time by Tobler's hiking function, as BRouter does in foot mode (`StdPath.computeKinematic`):
+    /// v = vmax · exp(−3.5 · |s + 0.05|) per segment of the route line, where the grade `s` is not the raw
+    /// Δh/Δd of the segment but comes from a smoothed elevation buffer (`calcIncline`):
+    ///
+    ///     buf += Δh                                  (Δh = 0 where either point has no elevation)
+    ///     shift = −3 if buf > 3, +3 if buf < −3, else 0
+    ///     buf' = (buf + shift) · exp(−d / 100) − shift
+    ///     s = (buf − buf') / d;  buf = buf'
+    ///
+    /// Height within ±3 m of the current level never turns into grade, larger changes are spread over ~100 m.
+    /// Tobler is convex, so raw per-segment grades of a noisy DEM systematically lengthen the time.
+    /// The buffer starts at 0 for every collection passed in: call once per leg, as BRouter resets
+    /// `elevation_buffer` (`resetState`) for every leg it routes.
+    static func toblerSeconds<C: Collection>(_ pts: C, vmaxKmh: Double) -> Double where C.Element == RoutePoint {
+        var t = 0.0, buf = 0.0
+        var prev: RoutePoint?
+        for b in pts {
+            defer { prev = b }
+            guard let a = prev else { continue }
+            if let ea = a.ele, let eb = b.ele { buf += eb - ea }
             let d = Geo.distance(lon1: a.lon, lat1: a.lat, lon2: b.lon, lat2: b.lat)
             guard d > 0 else { continue }
-            var s = 0.0
-            if let ea = a.ele, let eb = b.ele { s = (eb - ea) / d }
+            let shift = buf > inclineDeadZoneM ? -inclineDeadZoneM : buf < -inclineDeadZoneM ? inclineDeadZoneM : 0
+            let next = (buf + shift) * exp(-d / inclineDecayM) - shift
+            let s = (buf - next) / d
+            buf = next
             let v = vmaxKmh * exp(-3.5 * abs(s + 0.05)) / 3.6
             t += d / v
         }
@@ -145,14 +165,18 @@ enum RouteBuilder {
             length += Geo.distance(lon1: coords[q - 1].lon, lat1: coords[q - 1].lat, lon2: coords[q].lon, lat2: coords[q].lat)
         }
         let eles = coords.compactMap(\.ele)
-        let hyst = ctx.slots.first?.tile.hysteresisM ?? 5
+        let hyst = profile.cord.ascentHysteresisM
         let stats = RouteStats(
             lengthM: length,
             gainM: filteredAscent(eles, hysteresis: hyst),
             lossM: filteredAscent(eles.reversed(), hysteresis: hyst),
             gainEdgeSumM: pieces.reduce(0) { $0 + $1.gain },
             lossEdgeSumM: pieces.reduce(0) { $0 + $1.loss },
-            durationS: toblerSeconds(coords, vmaxKmh: profile.cord.walkingSpeedKmh),
+            durationS: routeLegs.isEmpty
+                ? toblerSeconds(coords, vmaxKmh: profile.cord.walkingSpeedKmh)
+                : routeLegs.reduce(0) {
+                    $0 + toblerSeconds(coords[$1.startIndex...$1.endIndex], vmaxKmh: profile.cord.walkingSpeedKmh)
+                },
             cost: legs.reduce(0) { $0 + $1.cost },
             minElevationM: eles.min(), maxElevationM: eles.max())
 

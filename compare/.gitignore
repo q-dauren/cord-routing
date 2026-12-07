@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+brouter/dist/
+brouter/segments4/
+brouter/profiles/
+brouter/customprofiles/
+brouter/server.log
+brouter/server.pid
+cache/
+runs/

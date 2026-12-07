@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cord vs BRouter</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e2e2de; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666;
+  --cord: #257de0; --brouter: #f47230; --alt: #00b894;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --neutral: #9c9c9c;
+  --banner-warn-bg: #fff6dd; --banner-warn-border: #f2c24b; --sel: #eaf2fd;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #303030; --grid: #2a2a2a;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --cord: #338ced; --brouter: #e76624; --alt: #00a888;
+    --banner-warn-bg: #3a2f10; --banner-warn-border: #8a6d1c; --sel: #1d2a3b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary);
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+h2 { font-size: 16px; margin: 28px 0 10px; font-weight: 650; }
+h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+.sub { color: var(--text-secondary); }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; min-width: 0; }
+.grid2 > div, .detail > div { min-width: 0; }
+td.wrap { white-space: normal; overflow-wrap: anywhere; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 1000px) { .grid2 { grid-template-columns: 1fr; } }
+.banner { background: var(--banner-warn-bg); border: 1px solid var(--banner-warn-border); border-radius: 8px;
+  padding: 10px 14px; margin: 10px 0; }
+.banner b { font-weight: 650; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; }
+.tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tile .k { color: var(--text-secondary); font-size: 12.5px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 140px; }
+th { color: var(--text-secondary); font-weight: 500; font-size: 12.5px; }
+td.l, th.l { text-align: left; }
+tr.diff td { background: var(--banner-warn-bg); }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.swatch { width: 18px; height: 4px; border-radius: 2px; display: inline-block; vertical-align: middle; }
+.swatch.dash { background: repeating-linear-gradient(90deg, var(--alt) 0 5px, transparent 5px 8px) !important; }
+.classbar { display: flex; gap: 2px; height: 22px; margin: 6px 0 8px; }
+.classbar div { border-radius: 4px; min-width: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; }
+.browser { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .browser { grid-template-columns: 1fr; } }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+.tabs button { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12.5px; }
+.tabs button.on { border-color: var(--cord); color: var(--cord); font-weight: 600; }
+.list { max-height: 720px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); }
+.item { padding: 7px 10px; border-bottom: 1px solid var(--grid); cursor: pointer; }
+.item:hover { background: var(--sel); }
+.item.on { background: var(--sel); box-shadow: inset 3px 0 0 var(--cord); }
+.item .t { display: flex; justify-content: space-between; gap: 8px; }
+.item .m { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+#map { height: 520px; border-radius: 8px; border: 1px solid var(--border); }
+.detail { display: grid; grid-template-columns: minmax(360px, 460px) 1fr; gap: 16px; margin-top: 12px; }
+@media (max-width: 1300px) { .detail { grid-template-columns: 1fr; } }
+.chart { position: relative; }
+.chart svg { width: 100%; height: 240px; display: block; overflow: visible; }
+.chart .axis text { fill: var(--text-secondary); font-size: 11px; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); display: none;
+  font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 5; }
+.err { color: var(--critical); }
+details summary { cursor: pointer; color: var(--text-secondary); margin: 6px 0; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+.alltable { max-height: 420px; overflow: auto; }
+.alltable tr.has { cursor: pointer; }
+.alltable tr.has:hover td { background: var(--sel); }
+.note { color: var(--text-secondary); font-size: 12.5px; margin-top: 6px; }
+.leaflet-container { font: inherit; }
+</style>
+</head>
+<body>
+<div class="viz-root"><div class="wrap" id="app"></div></div>
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const S = D.summary, M = D.meta;
+const CLS = {
+  match:        {color: "var(--good)",     icon: "✓"},
+  close:        {color: "var(--warning)",  icon: "≈"},
+  diverge:      {color: "var(--critical)", icon: "✕"},
+  cord_only:    {color: "var(--serious)",  icon: "!"},
+  brouter_only: {color: "var(--serious)",  icon: "!"},
+  both_failed:  {color: "var(--neutral)",  icon: "–"},
+};
+const ORDER = ["match", "close", "diverge", "cord_only", "brouter_only", "both_failed"];
+const cssVar = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const nf = (v, d = 0) => v == null || Number.isNaN(v) ? "—" : Number(v).toLocaleString("ru-RU", {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (v, d = 1) => v == null ? "—" : nf(v * 100, d) + "%";
+const sgn = (v, d = 1, unit = "%") => v == null ? "—" : (v > 0 ? "+" : "") + nf(v, d) + unit;
+const dur = s => s == null ? "—" : `${Math.floor(s / 3600)} ч ${String(Math.round(s % 3600 / 60)).padStart(2, "0")} мин`;
+const badge = c => `<span class="badge"><span class="dot" style="background:${CLS[c].color}"></span>${CLS[c].icon} ${esc(D.class_ru[c])}</span>`;
+const h = (tag, html, cls) => `<${tag}${cls ? ` class="${cls}"` : ""}>${html}</${tag}>`;
+const routeTitle = r => r.name ? esc(r.name) : esc(r.id);
+
+const app = document.getElementById("app");
+let html = "";
+
+// ---------------------------------------------------------------- header
+const P = M.params;
+html += `<h1>Cord vs BRouter — ${esc(M.name)}</h1>
+<div class="sub">${esc(M.created)} · ${S.routes} маршрутов (${M.routes.random} случайных${M.routes.seed != null ? `, seed ${M.routes.seed}` : ""}, ${M.routes.reference} эталонных)
+ · Cord: <b>${esc(P.cord.name)}</b> <span class="mono">${esc(P.cord.hash)}</span>
+ · BRouter: <b>${esc(P.brouter.profile)}</b> (${esc(M.data.brouter.mode)}${M.data.brouter.version ? " " + esc(M.data.brouter.version) : ""})
+ ${M.label ? ` · метка «${esc(M.label)}»` : ""} · git ${esc(M.git.commit || "?")}${M.git.dirty ? " (есть незакоммиченные изменения)" : ""}</div>`;
+
+// ---------------------------------------------------------------- banners
+const F = S.freshness;
+if (F.warning) {
+  html += `<div class="banner">⚠ <b>Данные движков разной свежести:</b> OSM в тайлах Cord — ${esc(F.cord_osm)}, сегменты BRouter собраны ${esc(F.brouter_segments)}
+  (разница ${F.diff_days == null ? "неизвестна" : nf(Math.abs(F.diff_days), 1) + " дн."}, порог ${F.warn_days} дн.).
+  Часть расхождений может объясняться правками OSM между выгрузками. Пересоберите тайлы или обновите .rd5 (<span class="mono">cordcompare brouter setup --refresh</span>).</div>`;
+}
+if (P.mismatches.length) {
+  html += `<div class="banner">⚠ <b>Движки запущены с разными значениями параметров:</b> ${P.mismatches.map(k => `<span class="mono">${esc(k)}</span>`).join(", ")}.
+  Это ожидаемо, если вы настраиваете веса Cord (--cord-set / JSON-профиль), но тогда расхождения — не ошибка переноса.</div>`;
+}
+if (M.data.brouter.mode === "public") {
+  html += `<div class="banner">Маршруты BRouter получены с публичного сервера ${esc(M.data.brouter.url)}; его данные и версия могут отличаться от локальных.</div>`;
+}
+
+// ---------------------------------------------------------------- summary tiles
+const mm = S.metrics || {};
+html += `<div class="tiles">
+  <div class="card tile"><div class="v">${pct(S.shares.match, 0)}</div><div class="k">маршрутов «совпадает» (${S.counts.match} из ${S.routes})</div></div>
+  <div class="card tile"><div class="v">${pct(S.weighted_overlap)}</div><div class="k">совпадение по длине, взвешенное по длине маршрутов (буфер ${D.metrics_cfg.buffer_m} м)</div></div>
+  <div class="card tile"><div class="v">${mm.hausdorff_m && mm.hausdorff_m.n ? nf(mm.hausdorff_m.p50) + " м" : "—"}</div><div class="k">медиана расстояния Хаусдорфа</div></div>
+  <div class="card tile"><div class="v">${mm.abs_length_diff_pct && mm.abs_length_diff_pct.n ? nf(mm.abs_length_diff_pct.p50, 1) + "%" : "—"}</div><div class="k">медиана |Δ длины|</div></div>
+  <div class="card tile"><div class="v">${S.counts.cord_only + S.counts.brouter_only}</div><div class="k">маршрут нашёл только один движок (Cord ${S.counts.cord_only}, BRouter ${S.counts.brouter_only})</div></div>
+</div>`;
+
+// class bar
+html += `<h2>Классы</h2><div class="card"><div class="classbar">` +
+  ORDER.filter(c => S.counts[c]).map(c => `<div title="${esc(D.class_ru[c])}: ${S.counts[c]}" style="flex:${S.counts[c]};background:${CLS[c].color}"></div>`).join("") +
+  `</div><div class="legend">` + ORDER.map(c => `<span>${badge(c)} <b>${S.counts[c]}</b> <span class="sub">(${pct(S.shares[c], 0)})</span></span>`).join("") + `</div>`;
+const T = D.classify;
+html += `<div class="note">«совпадает»: overlap ≥ ${pct(T.match.overlap_min, 0)}, |Δдлины| ≤ ${T.match.length_diff_pct_max}%, Хаусдорф ≤ ${T.match.hausdorff_m_max} м;
+ «близко»: overlap ≥ ${pct(T.close.overlap_min, 0)}, |Δдлины| ≤ ${T.close.length_diff_pct_max}%, Хаусдорф ≤ ${T.close.hausdorff_m_max} м; иначе «расходится».
+ overlap = min(доля Cord в буфере BRouter, доля BRouter в буфере Cord).</div>`;
+if (Object.keys(S.by_kind).length > 1) {
+  html += `<table style="margin-top:10px"><tr><th>тип</th>${ORDER.map(c => `<th>${esc(D.class_ru[c])}</th>`).join("")}</tr>` +
+    Object.entries(S.by_kind).map(([k, v]) => `<tr><td>${k === "random" ? "случайные" : "эталонные"}</td>${ORDER.map(c => `<td>${v[c]}</td>`).join("")}</tr>`).join("") + `</table>`;
+}
+if (S.reasons && Object.keys(S.reasons).length) {
+  html += `<h3 style="margin-top:14px">Почему не совпали (автоматическая диагностика)</h3><table>` +
+    Object.entries(S.reasons).map(([k, v]) => `<tr><td class="l" style="white-space:normal">${esc(D.reasons_ru[k])}</td><td class="mono">${esc(k)}</td><td>${v}</td></tr>`).join("") + `</table>
+  <div class="note">data_gap: часть трека BRouter дальше 15 м от любого ребра Cord, то есть BRouter прошёл по линии, которой нет в тайлах (правки OSM после выгрузки Cord или фильтр конвейера); такие места отмечены на карте красными точками.
+  near_tie: |Δcost| ≤ 0,5%, равноценные пути. Сравнение стоимостей имеет смысл только при одинаковых параметрах профиля.</div>`;
+}
+if (Object.keys(S.failures).length) {
+  html += `<div class="note">Ошибки движков: ${Object.entries(S.failures).map(([k, v]) => `<span class="mono">${esc(k)}</span> × ${v}`).join(", ")}</div>`;
+}
+html += `</div>`;
+
+// ---------------------------------------------------------------- percentiles
+const pctRows = (metrics, keys) => keys.filter(k => metrics[k]).map(k => {
+  const m = metrics[k];
+  const isShare = k.startsWith("overlap");
+  const f = v => isShare ? pct(v) : nf(v, k.endsWith("_m") ? 0 : 1);
+  return `<tr><td>${esc(D.labels[k] || k)}</td><td>${m.n}</td>${["p10", "p25", "p50", "p75", "p90", "mean"].map(p => `<td>${m.n ? f(m[p]) : "—"}</td>`).join("")}</tr>`;
+}).join("");
+html += `<div class="grid2"><div><h2>Метрики (маршруты, найденные обоими движками: ${S.both_ok})</h2><div class="card">
+<table><tr><th>метрика</th><th>n</th><th>p10</th><th>p25</th><th>медиана</th><th>p75</th><th>p90</th><th>среднее</th></tr>
+${pctRows(mm, Object.keys(D.labels))}</table>
+<div class="note">Δ = (Cord − BRouter) / BRouter. Набор: оба движка считают один и тот же фильтр с порогом 10 м (Cord: <code>cord.ascent_hysteresis_m</code>); остаток — разница высот DEM и число точек трека.
+Время: оба считают Тоблера по сглаженному уклону (буфер высот ±3 м с затуханием на 100 м, BRouter <code>StdPath.calcIncline</code>). Подробности в compare/README.md, раздел «Проверка допущений этапа 2».</div></div></div>`;
+
+const SG = S.same_geometry;
+html += `<div><h2>Одинаковая геометрия: overlap ≥ ${pct(SG.threshold, 0)} (n = ${SG.n})</h2><div class="card">
+<table><tr><th>метрика</th><th>n</th><th>p10</th><th>p25</th><th>медиана</th><th>p75</th><th>p90</th><th>среднее</th></tr>
+${pctRows(SG.metrics, ["length_diff_pct", "gain_diff_pct", "gain_diff_m", "time_diff_pct", "cost_diff_pct"])}</table>
+<div class="note">Здесь оба движка прошли практически по одним и тем же тропам, поэтому выбор пути на разницу не влияет.
+Систематический сдвиг Δcost означает, что модель стоимости перенесена неточно. Сдвиг Δвремени указывает на разную формулу времени, сдвиг Δнабора — на разные DEM или фильтр высот.</div></div>`;
+
+// data freshness
+html += `<h2>Данные</h2><div class="card"><table>
+<tr><th>движок</th><th class="l">источник</th><th class="l">дата данных</th></tr>
+<tr><td>Cord</td><td class="l mono wrap">${esc(M.data.cord.tiles)}<br>dataset ${esc(M.data.cord.dataset_id)}</td><td class="l">OSM ${esc(M.data.cord.osm_timestamp)}<br><span class="sub">сборка тайлов ${esc(M.data.cord.build_timestamp)}</span></td></tr>
+${(M.data.brouter.segments || []).map(s => `<tr><td>BRouter</td><td class="l mono">${esc(s.name)}${s.size ? ` (${nf(s.size / 1e6, 1)} МБ)` : ""}</td><td class="l">${s.missing ? '<span class="err">нет файла</span>' : `сборка .rd5 ${esc(s.last_modified)}`}${s.note ? `<br><span class="sub">${esc(s.note)}</span>` : ""}</td></tr>`).join("")}
+</table><div class="note">Разница: ${F.diff_days == null ? "неизвестна" : nf(F.diff_days, 1) + " дн."} ${F.warning ? "⚠ больше порога" : "— в пределах порога " + F.warn_days + " дн."}. ${esc(F.note)}.</div></div></div></div>`;
+
+// ---------------------------------------------------------------- params
+html += `<h2>Параметры профиля</h2><div class="card"><div class="grid2"><div>
+<table><tr><th>параметр</th><th>BRouter</th><th>Cord</th><th class="l">источник</th></tr>` +
+  P.rows.map(r => `<tr class="${r.same || r.brouter == null || r.cord == null ? "" : "diff"}"><td class="mono">${esc(r.key)}</td><td>${esc(r.brouter ?? "—")}</td><td>${esc(r.cord ?? "—")}</td>
+  <td class="l sub">${r.overridden_shared ? "общий параметр (обоим)" : ""}${r.overridden_cord ? "только Cord" : ""}${!r.overridden_shared && !r.overridden_cord ? "по умолчанию" : ""}</td></tr>`).join("") +
+  `</table></div><div>
+<h3>Как запускались</h3>
+<div class="mono">BRouter: profile=${esc(P.brouter.profile)} (${esc(P.brouter.brf)}, sha256 ${esc(P.brouter.brf_sha256)})<br>
+${Object.entries(P.brouter.overrides).map(([k, v]) => `&nbsp;&nbsp;profile:${esc(k)}=${esc(v)}`).join("<br>") || "&nbsp;&nbsp;без переопределений"}<br><br>
+Cord: --profile ${esc(M.cord_profile)}<br>
+${Object.entries(P.cord.overrides).map(([k, v]) => `&nbsp;&nbsp;--set ${esc(k)}=${esc(v)}`).join("<br>") || "&nbsp;&nbsp;без переопределений"}
+${M.alt_profile ? `<br><br>Дополнительный профиль Cord (столбец alt_*, бирюзовый пунктир): ${esc(M.alt_profile)}` : ""}</div>
+<details><summary>Расширения Cord (BRouter их не знает)</summary><table>` +
+  P.cord_extensions.map(r => `<tr><td class="mono">${esc(r.key)}</td><td>${esc(JSON.stringify(r.cord))}</td><td class="l sub">${r.overridden ? "задан" : ""}</td></tr>`).join("") +
+  `</table></details>
+<div class="note">Параметры, общие для обоих движков, задаются в <span class="mono">params</span> конфига или через <span class="mono">--param K=V</span>: Cord получает <span class="mono">--set</span>, BRouter — <span class="mono">profile:K=V</span>. Булевы значения передаются как 1/0.</div>
+</div></div></div>`;
+
+// ---------------------------------------------------------------- route browser
+html += `<h2>Маршруты для просмотра</h2>
+<div class="browser"><div>
+  <div class="tabs" id="tabs"></div>
+  <div class="list" id="list" tabindex="0"></div>
+  <div class="note">↑/↓ — следующий маршрут.</div>
+</div><div>
+  <div id="map"></div>
+  <div class="legend" style="margin-top:6px">
+    <span><span class="swatch" style="background:var(--cord)"></span> Cord (${esc(P.cord.name)})</span>
+    <span><span class="swatch" style="background:var(--brouter);height:7px;opacity:.75"></span> BRouter (${esc(P.brouter.profile)})</span>
+    ${M.alt_profile ? `<span><span class="swatch dash"></span> Cord (${esc(M.alt_profile)})</span>` : ""}
+    <span><span class="dot" style="background:#fff;border:2px solid #333"></span> заданные точки</span>
+    <span><span class="dot" style="background:var(--critical);width:7px;height:7px"></span> BRouter вне графа Cord</span>
+  </div>
+  <div class="detail"><div class="card" id="metrics"></div><div class="card"><h3>Профиль высот, м</h3><div class="chart" id="chart"></div></div></div>
+</div></div>`;
+
+html += `<h2>Все маршруты</h2><details><summary>Таблица всех ${S.routes} маршрутов (полные данные в results.csv)</summary><div class="card alltable"><table id="alltable"></table></div></details>`;
+html += `<div class="note" style="margin-top:20px">Пересобрать отчёт с другими порогами: <span class="mono">cordcompare report ${esc(M.name)} -c CONFIG</span>. Сравнить с другим прогоном: <span class="mono">cordcompare diff RUN_A RUN_B</span>.</div>`;
+app.innerHTML = html;
+
+// ---------------------------------------------------------------- browser logic
+const byId = Object.fromEntries(D.routes.map(r => [r.id, r]));
+const tabs = [
+  ["worst", `Худшие ${D.worst_ids.length}`, D.worst_ids],
+  ["fail", `Один/оба не нашли (${D.fail_ids.length})`, D.fail_ids],
+  ["ref", `Эталонные (${D.ref_ids.length})`, D.ref_ids],
+].filter(t => t[2].length);
+let curTab = tabs.length ? tabs[0][0] : null, curIds = tabs.length ? tabs[0][2] : [], curId = null;
+
+const map = L.map("map", {zoomSnap: 0.25});
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+map.setView([43.15, 77.0], 10);
+const layer = L.layerGroup().addTo(map);
+const hoverMarker = L.circleMarker([0, 0], {radius: 6, weight: 2, color: "#fff", fillOpacity: 1, opacity: 0});
+hoverMarker.addTo(map);
+
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = tabs.map(t => `<button data-t="${t[0]}" class="${t[0] === curTab ? "on" : ""}">${t[1]}</button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+    const t = tabs.find(x => x[0] === b.dataset.t); curTab = t[0]; curIds = t[2]; renderTabs(); renderList(); select(curIds[0]);
+  });
+}
+function itemMeta(r) {
+  const why = r.diag_reason ? ` · <b>${esc(r.diag_reason)}</b>` : "";
+  if (r.cord_status === "ok" && r.brouter_status === "ok")
+    return `overlap ${pct(r.overlap, 0)} · H ${nf(r.hausdorff_m)} м · Δдл ${sgn(r.length_diff_pct)}${why}`;
+  const e = [];
+  if (r.cord_status !== "ok") e.push(`Cord: ${esc(r.cord_error)}`);
+  if (r.brouter_status !== "ok") e.push(`BRouter: ${esc(r.brouter_error)}`);
+  return e.join(" · ") + why;
+}
+function renderList() {
+  document.getElementById("list").innerHTML = curIds.map((id, i) => {
+    const r = byId[id];
+    return `<div class="item ${id === curId ? "on" : ""}" data-id="${esc(id)}"><div class="t"><b>${i + 1}. ${routeTitle(r)}</b>${badge(r.class)}</div>
+      <div class="m">${r.beeline_km != null ? nf(r.beeline_km, 1) + " км по прямой · " : ""}${itemMeta(r)}</div></div>`;
+  }).join("");
+  document.querySelectorAll("#list .item").forEach(el => el.onclick = () => select(el.dataset.id));
+}
+document.getElementById("list").addEventListener("keydown", e => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  const i = curIds.indexOf(curId) + (e.key === "ArrowDown" ? 1 : -1);
+  if (i >= 0 && i < curIds.length) select(curIds[i]);
+});
+
+function select(id) {
+  if (!id) return;
+  curId = id;
+  const r = byId[id];
+  document.querySelectorAll("#list .item").forEach(el => {
+    el.classList.toggle("on", el.dataset.id === id);
+    if (el.dataset.id === id) el.scrollIntoView({block: "nearest"});
+  });
+  layer.clearLayers();
+  const tr = r.tracks || {};
+  const ll = c => c.map(p => [p[1], p[0]]);
+  const bounds = [];
+  if (tr.brouter) {
+    L.polyline(ll(tr.brouter), {color: cssVar("--brouter"), weight: 8, opacity: 0.7, lineCap: "round"}).bindTooltip("BRouter").addTo(layer);
+    bounds.push(...ll(tr.brouter));
+  }
+  if (tr.alt) {
+    L.polyline(ll(tr.alt), {color: cssVar("--alt"), weight: 3, opacity: 0.95, dashArray: "6 6"}).bindTooltip(`Cord (${M.alt_profile})`).addTo(layer);
+    bounds.push(...ll(tr.alt));
+  }
+  if (tr.cord) {
+    L.polyline(ll(tr.cord), {color: "#ffffff", weight: 5, opacity: 0.9}).addTo(layer);
+    L.polyline(ll(tr.cord), {color: cssVar("--cord"), weight: 3, opacity: 1}).bindTooltip("Cord").addTo(layer);
+    bounds.push(...ll(tr.cord));
+  }
+  (tr.offgraph || []).forEach(p => L.circleMarker([p[1], p[0]], {radius: 3, weight: 1, color: cssVar("--critical"), fillColor: cssVar("--critical"), fillOpacity: 0.9})
+    .bindTooltip("трек BRouter: нет ребра Cord ближе 15 м").addTo(layer));
+  r.points.forEach((p, i) => {
+    const label = i === 0 ? "старт" : i === r.points.length - 1 ? "финиш" : `via ${i}`;
+    L.circleMarker([p[1], p[0]], {radius: 7, weight: 2, color: "#222", fillColor: "#fff", fillOpacity: 1})
+      .bindTooltip(`${label}: ${p[0].toFixed(5)}, ${p[1].toFixed(5)}`).addTo(layer);
+    bounds.push([p[1], p[0]]);
+  });
+  if (bounds.length) map.fitBounds(L.latLngBounds(bounds).pad(0.08));
+  renderMetrics(r);
+  renderChart(r);
+}
+
+function renderMetrics(r) {
+  const row = (k, c, b, d) => `<tr><td>${k}</td><td>${c}</td><td>${b}</td><td>${d ?? ""}</td></tr>`;
+  let t = `<h3>${routeTitle(r)} ${badge(r.class)}</h3>`;
+  if (r.note) t += `<div class="note">${esc(r.note)}</div>`;
+  if (r.diag_text) t += `<div class="banner" style="margin:6px 0">${esc(r.diag_text)}</div>`;
+  t += `<table><tr><th></th><th>Cord</th><th>BRouter</th><th>Δ</th></tr>`;
+  t += row("статус", r.cord_status === "ok" ? "ok" : `<span class="err">${esc(r.cord_error)}</span>`, r.brouter_status === "ok" ? "ok" : `<span class="err">${esc(r.brouter_error)}</span>`);
+  t += row("длина", nf(r.cord_length_m) + " м", nf(r.brouter_length_m) + " м", sgn(r.length_diff_pct));
+  t += row("набор", nf(r.cord_gain_m) + " м", nf(r.brouter_gain_m) + " м", sgn(r.gain_diff_pct));
+  t += row("время", dur(r.cord_duration_s), dur(r.brouter_duration_s), sgn(r.time_diff_pct));
+  t += row("cost", nf(r.cord_cost), nf(r.brouter_cost), sgn(r.cost_diff_pct, 2));
+  const snap = s => s ? `${nf(s[0])} / ${nf(s[1])} м` : "—";
+  t += row("привязка старт/финиш", snap(r.cord_snap_m), snap(r.brouter_snap_m));
+  if (M.alt_profile) t += row(`alt: ${esc(M.alt_profile)}`, r.alt_status === "ok" ? `${nf(r.alt_length_m)} м, overlap ${pct(r.alt_overlap, 0)}` : esc(r.alt_status), "", sgn(r.alt_length_diff_pct));
+  t += `</table>`;
+  if (r.overlap != null) {
+    t += `<table style="margin-top:8px">
+      <tr><td>Cord в буфере ${D.metrics_cfg.buffer_m} м от BRouter</td><td>${pct(r.overlap_cord_in_brouter)}</td></tr>
+      <tr><td>BRouter в буфере ${D.metrics_cfg.buffer_m} м от Cord</td><td>${pct(r.overlap_brouter_in_cord)}</td></tr>
+      <tr><td>Хаусдорф / Фреше</td><td>${nf(r.hausdorff_m)} / ${nf(r.frechet_m)} м</td></tr>
+      <tr><td>разрыв в начале / в конце</td><td>${nf(r.start_gap_m)} / ${nf(r.finish_gap_m)} м</td></tr>
+      <tr><td>проекция</td><td>EPSG:${r.epsg}</td></tr></table>`;
+  }
+  if (r.cord_warnings) t += `<div class="note">предупреждения Cord: ${esc(r.cord_warnings)}</div>`;
+  if (r.cord_error_msg) t += `<div class="note err">Cord: ${esc(r.cord_error_msg)}</div>`;
+  if (r.brouter_error_msg) t += `<div class="note err">BRouter: ${esc(r.brouter_error_msg)}</div>`;
+  t += `<div class="note mono">${r.points.map(p => p[0].toFixed(6) + "," + p[1].toFixed(6)).join(" → ")}</div>`;
+  document.getElementById("metrics").innerHTML = t;
+}
+
+// Elevation profile: one y axis (m), x = distance (km); crosshair + tooltip + marker on the map.
+function renderChart(r) {
+  const el = document.getElementById("chart");
+  const pr = (r.tracks || {}).profiles || {};
+  const series = [["cord", "Cord", "--cord", ""], ["brouter", "BRouter", "--brouter", ""], ["alt", `Cord (${M.alt_profile})`, "--alt", "6 5"]]
+    .filter(s => pr[s[0]] && pr[s[0]].length).map(s => ({key: s[0], name: s[1], color: cssVar(s[2]), dash: s[3], pts: pr[s[0]].filter(p => p[1] != null)}));
+  if (!series.length) { el.innerHTML = `<div class="note">нет данных о высоте</div>`; return; }
+  const W = 640, H = 240, ml = 48, mr = 12, mt = 10, mb = 26;
+  const xs = series.flatMap(s => s.pts.map(p => p[0])), ys = series.flatMap(s => s.pts.map(p => p[1]));
+  const x1 = Math.max(...xs) || 1, yMin = Math.min(...ys), yMax = Math.max(...ys);
+  const step = niceStep((yMax - yMin) / 4 || 50), y0 = Math.floor(yMin / step) * step, y1 = Math.ceil(yMax / step) * step || y0 + step;
+  const xstep = niceStep(x1 / 6);
+  const X = v => ml + v / x1 * (W - ml - mr), Y = v => mt + (1 - (v - y0) / (y1 - y0)) * (H - mt - mb);
+  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Профиль высот">`;
+  s += `<g class="axis">`;
+  for (let v = y0; v <= y1 + 1e-9; v += step) s += `<line class="gridline" x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end">${nf(v)}</text>`;
+  for (let v = 0; v <= x1 + 1e-9; v += xstep) s += `<text x="${X(v)}" y="${H - 8}" text-anchor="middle">${nf(v, xstep < 1 ? 1 : 0)}</text>`;
+  s += `<text x="${W - mr}" y="${H - 8}" text-anchor="end">км</text></g>`;
+  for (const se of series) {
+    s += `<path d="${se.pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join("")}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" ${se.dash ? `stroke-dasharray="${se.dash}"` : ""} vector-effect="non-scaling-stroke"/>`;
+  }
+  s += `<line id="xh" y1="${mt}" y2="${H - mb}" stroke="${cssVar("--text-secondary")}" stroke-width="1" opacity="0" vector-effect="non-scaling-stroke"/>`;
+  s += `<rect x="${ml}" y="${mt}" width="${W - ml - mr}" height="${H - mt - mb}" fill="transparent" id="hit"/></svg><div class="tip" id="tip"></div>`;
+  s += `<div class="legend">${series.map(se => `<span><span class="swatch" style="background:${se.color}"></span> ${esc(se.name)}: ${nf(Math.min(...se.pts.map(p => p[1])))}–${nf(Math.max(...se.pts.map(p => p[1])))} м</span>`).join("")}</div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), hit = el.querySelector("#hit"), xh = el.querySelector("#xh"), tip = el.querySelector("#tip");
+  const nearest = (pts, km) => { let b = pts[0]; for (const p of pts) if (Math.abs(p[0] - km) < Math.abs(b[0] - km)) b = p; return b; };
+  hit.addEventListener("mousemove", ev => {
+    const rc = svg.getBoundingClientRect(), px = (ev.clientX - rc.left) / rc.width * W;
+    const km = Math.max(0, Math.min(x1, (px - ml) / (W - ml - mr) * x1));
+    xh.setAttribute("x1", X(km)); xh.setAttribute("x2", X(km)); xh.setAttribute("opacity", 1);
+    const vals = series.map(se => [se, km <= se.pts[se.pts.length - 1][0] + 1e-9 ? nearest(se.pts, km) : null]);
+    tip.innerHTML = `<b>${nf(km, 2)} км</b><br>` + vals.map(([se, p]) => `<span class="swatch" style="background:${se.color}"></span> ${esc(se.name)}: ${p ? nf(p[1]) + " м" : "—"}`).join("<br>");
+    tip.style.display = "block";
+    const tx = ev.clientX - el.getBoundingClientRect().left;
+    tip.style.left = (tx > el.clientWidth - 170 ? tx - 170 : tx + 12) + "px"; tip.style.top = "8px";
+    const first = vals.find(v => v[1]);
+    if (first) { hoverMarker.setLatLng([first[1][3], first[1][2]]); hoverMarker.setStyle({opacity: 1, fillColor: first[0].color}); }
+  });
+  hit.addEventListener("mouseleave", () => { xh.setAttribute("opacity", 0); tip.style.display = "none"; hoverMarker.setStyle({opacity: 0, fillOpacity: 0}); });
+  hit.addEventListener("mouseenter", () => hoverMarker.setStyle({fillOpacity: 1}));
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+
+// all-routes table
+(function () {
+  const rows = D.all_rows.slice().sort((a, b) => (a.overlap ?? -1) - (b.overlap ?? -1));
+  document.getElementById("alltable").innerHTML = `<tr><th>маршрут</th><th class="l">класс</th><th>по прямой, км</th><th>overlap</th><th>Хаусдорф, м</th><th>Δ длины</th><th class="l">причина</th></tr>` +
+    rows.map(r => `<tr class="${byId[r.id] ? "has" : ""}" data-id="${esc(r.id)}"><td>${r.name ? esc(r.name) : esc(r.id)}</td><td class="l">${badge(r.class)}</td><td>${nf(r.beeline_km, 1)}</td><td>${pct(r.overlap)}</td><td>${nf(r.hausdorff_m)}</td><td>${sgn(r.length_diff_pct)}</td><td class="l mono">${esc(r.diag_reason || "")}</td></tr>`).join("");
+  document.querySelectorAll("#alltable tr.has").forEach(tr => tr.onclick = () => { select(tr.dataset.id); document.getElementById("map").scrollIntoView({behavior: "smooth", block: "center"}); });
+})();
+
+renderTabs(); renderList(); if (curIds.length) select(curIds[0]);
+</script>
+</body>
+</html>

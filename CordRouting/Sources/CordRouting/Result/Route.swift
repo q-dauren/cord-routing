@@ -11,14 +11,15 @@ public struct RoutePoint: Sendable, Codable, Hashable {
 public struct RouteStats: Sendable, Codable, Hashable {
     /// Length along the route line, metres.
     public var lengthM: Double
-    /// Ascent/descent: BRouter-style filtered ascent (FORMAT.md §11, hysteresis from the tiles, 5 m)
-    /// over the concatenated point elevations of the whole route. This is what to show the user.
+    /// Ascent/descent: BRouter-style filtered ascent (FORMAT.md §11) over the concatenated point elevations
+    /// of the whole route, hysteresis `cord.ascent_hysteresis_m` (10 m, as BRouter's `filtered ascend`).
+    /// This is what to show the user.
     public var gainM: Double
     public var lossM: Double
     /// Sum of per-edge filtered gain/loss (what the cost function sees; slightly larger, §11).
     public var gainEdgeSumM: Double
     public var lossEdgeSumM: Double
-    /// Walking time by Tobler's hiking function, seconds (see `RouteBuilder.toblerSeconds`).
+    /// Walking time by Tobler's hiking function on BRouter's smoothed grade, seconds (see `RouteBuilder.toblerSeconds`).
     public var durationS: Double
     /// Total routing cost (BRouter units: metres of ideal way).
     public var cost: Double

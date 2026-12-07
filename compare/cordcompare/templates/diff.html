@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cord: сравнение прогонов</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+.viz-root {
+  color-scheme: light;
+  --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e2e2de; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666;
+  --cord-b: #257de0; --brouter: #f47230; --cord-a: #00b894;
+  --good: #0aac23; --critical: #dc3c3d; --sel: #eaf2fd; --banner-warn-bg: #fff6dd; --banner-warn-border: #f2c24b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --surface-0: #111111; --surface-1: #191919; --border: #303030; --grid: #2a2a2a;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --cord-b: #338ced; --brouter: #e76624; --cord-a: #00a888; --sel: #1d2a3b;
+    --banner-warn-bg: #3a2f10; --banner-warn-border: #8a6d1c;
+  }
+}
+* { box-sizing: border-box; } body { margin: 0; }
+.viz-root { background: var(--surface-0); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 20px 24px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; } h2 { font-size: 16px; margin: 24px 0 10px; font-weight: 650; }
+.sub, .note { color: var(--text-secondary); } .note { font-size: 12.5px; margin-top: 6px; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+.banner { background: var(--banner-warn-bg); border: 1px solid var(--banner-warn-border); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.tile .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; } .tile .k { color: var(--text-secondary); font-size: 12.5px; }
+.up { color: var(--good); } .down { color: var(--critical); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; } th { color: var(--text-secondary); font-weight: 500; font-size: 12.5px; }
+.browser { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 1000px) { .browser { grid-template-columns: 1fr; } }
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.tabs button { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 4px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12.5px; }
+.tabs button.on { border-color: var(--cord-b); color: var(--cord-b); font-weight: 600; }
+.list { max-height: 640px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); }
+.item { padding: 7px 10px; border-bottom: 1px solid var(--grid); cursor: pointer; }
+.item:hover, .item.on { background: var(--sel); } .item.on { box-shadow: inset 3px 0 0 var(--cord-b); }
+.item .m { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+#map { height: 600px; border-radius: 8px; border: 1px solid var(--border); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; margin-top: 6px; }
+.swatch { width: 18px; height: 4px; border-radius: 2px; display: inline-block; vertical-align: middle; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="viz-root"><div class="wrap" id="app"></div></div>
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const A = D.a.summary, B = D.b.summary, RU = D.class_ru;
+const ORDER = ["match", "close", "diverge", "cord_only", "brouter_only", "both_failed"];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const nf = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString("ru-RU", {minimumFractionDigits: d, maximumFractionDigits: d});
+const pct = (v, d = 1) => v == null ? "—" : nf(v * 100, d) + "%";
+const cssVar = n => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(n).trim();
+const change = (a, b, f, higherIsBetter = true) => {
+  if (a == null || b == null) return `${f(a)} → ${f(b)}`;
+  const good = higherIsBetter ? b > a : b < a, cls = a === b ? "" : good ? "up" : "down";
+  return `${f(a)} → <span class="${cls}">${f(b)} ${a === b ? "" : good ? "▲" : "▼"}</span>`;
+};
+
+let h = `<h1>Сравнение прогонов</h1><div class="sub">A: <span class="mono">${esc(D.a.name)}</span>${D.a.label ? ` (${esc(D.a.label)})` : ""}<br>
+B: <span class="mono">${esc(D.b.name)}</span>${D.b.label ? ` (${esc(D.b.label)})` : ""}<br>общих маршрутов ${D.common}</div>`;
+if (D.brouter_changed) h += `<div class="banner">⚠ У ${D.brouter_changed} маршрутов изменился результат BRouter (другие данные или общие параметры), поэтому разница объясняется не только изменениями в Cord.</div>`;
+h += `<div class="tiles">
+<div class="card tile"><div class="v">${change(A.shares.match, B.shares.match, v => pct(v, 0))}</div><div class="k">доля «совпадает»</div></div>
+<div class="card tile"><div class="v">${change(A.weighted_overlap, B.weighted_overlap, pct)}</div><div class="k">совпадение по длине (взвешенное)</div></div>
+<div class="card tile"><div class="v">${change(A.metrics.hausdorff_m?.p50, B.metrics.hausdorff_m?.p50, v => nf(v) + " м", false)}</div><div class="k">медиана Хаусдорфа</div></div>
+<div class="card tile"><div class="v"><span class="down">${D.worse.length}</span> / <span class="up">${D.better.length}</span></div><div class="k">стали хуже / лучше (смена класса или |Δoverlap| ≥ ${pct(D.min_delta, 0)})</div></div>
+</div>`;
+h += `<h2>Что изменилось в параметрах</h2><div class="card">` + (D.params_changes.length ?
+  `<table><tr><th>параметр</th><th>A</th><th>B</th></tr>${D.params_changes.map(c => `<tr><td class="mono">${esc(c.key)}</td><td>${esc(JSON.stringify(c.a))}</td><td>${esc(JSON.stringify(c.b))}</td></tr>`).join("")}</table>`
+  : `<div class="note">Параметры профиля одинаковы: разница возникла из-за кода или данных.</div>`) + `</div>`;
+h += `<h2>Переходы между классами (строки — A, столбцы — B)</h2><div class="card"><table><tr><th></th>${ORDER.map(c => `<th>${esc(RU[c])}</th>`).join("")}<th>всего A</th></tr>` +
+  ORDER.map(a => `<tr><td>${esc(RU[a])}</td>${ORDER.map(b => `<td${a === b ? ' style="font-weight:650"' : ""}>${D.transitions[a][b] || ""}</td>`).join("")}<td>${A.counts[a]}</td></tr>`).join("") +
+  `<tr><td>всего B</td>${ORDER.map(b => `<td>${B.counts[b]}</td>`).join("")}<td>${D.common}</td></tr></table></div>`;
+h += `<h2>Маршруты</h2><div class="browser"><div><div class="tabs" id="tabs"></div><div class="list" id="list"></div></div>
+<div><div id="map"></div><div class="legend">
+<span><span class="swatch" style="background:var(--cord-b)"></span> Cord B (новый)</span>
+<span><span class="swatch" style="background:repeating-linear-gradient(90deg,var(--cord-a) 0 5px,transparent 5px 8px)"></span> Cord A (старый)</span>
+<span><span class="swatch" style="background:var(--brouter);height:7px;opacity:.7"></span> BRouter</span></div>
+<div class="card" id="info" style="margin-top:10px"></div></div></div>`;
+document.getElementById("app").innerHTML = h;
+
+const tabs = [["worse", `Стали хуже (${D.worse.length})`, D.worse], ["better", `Стали лучше (${D.better.length})`, D.better]];
+let cur = tabs[0], curId = null;
+const map = L.map("map");
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+map.setView([43.15, 77.0], 10);
+const layer = L.layerGroup().addTo(map);
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = tabs.map(t => `<button class="${t === cur ? "on" : ""}" data-k="${t[0]}">${t[1]}</button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { cur = tabs.find(t => t[0] === b.dataset.k); renderTabs(); renderList(); if (cur[2].length) select(cur[2][0].id); });
+}
+function renderList() {
+  document.getElementById("list").innerHTML = cur[2].map((d, i) => `<div class="item ${d.id === curId ? "on" : ""}" data-id="${esc(d.id)}">
+    <b>${i + 1}. ${esc(d.name || d.id)}</b><div class="m">${esc(RU[d.class_a])} → ${esc(RU[d.class_b])} · overlap ${pct(d.overlap_a, 0)} → ${pct(d.overlap_b, 0)}</div></div>`).join("") || `<div class="item">нет</div>`;
+  document.querySelectorAll("#list .item[data-id]").forEach(el => el.onclick = () => select(el.dataset.id));
+}
+function select(id) {
+  curId = id;
+  const d = cur[2].find(x => x.id === id), t = D.tracks[id] || {};
+  document.querySelectorAll("#list .item").forEach(el => el.classList.toggle("on", el.dataset.id === id));
+  layer.clearLayers();
+  const ll = c => c.map(p => [p[1], p[0]]), bounds = [];
+  if (t.brouter) { L.polyline(ll(t.brouter), {color: cssVar("--brouter"), weight: 8, opacity: .7}).bindTooltip("BRouter").addTo(layer); bounds.push(...ll(t.brouter)); }
+  if (t.cord_a) { L.polyline(ll(t.cord_a), {color: cssVar("--cord-a"), weight: 3, dashArray: "6 6"}).bindTooltip("Cord A").addTo(layer); bounds.push(...ll(t.cord_a)); }
+  if (t.cord_b) { L.polyline(ll(t.cord_b), {color: "#fff", weight: 5, opacity: .9}).addTo(layer); L.polyline(ll(t.cord_b), {color: cssVar("--cord-b"), weight: 3}).bindTooltip("Cord B").addTo(layer); bounds.push(...ll(t.cord_b)); }
+  d.points.forEach(p => { L.circleMarker([p[1], p[0]], {radius: 7, weight: 2, color: "#222", fillColor: "#fff", fillOpacity: 1}).addTo(layer); bounds.push([p[1], p[0]]); });
+  if (bounds.length) map.fitBounds(L.latLngBounds(bounds).pad(0.08));
+  document.getElementById("info").innerHTML = `<b>${esc(d.name || d.id)}</b><table style="margin-top:6px"><tr><th></th><th>A</th><th>B</th></tr>
+    <tr><td>класс</td><td>${esc(RU[d.class_a])}</td><td>${esc(RU[d.class_b])}</td></tr>
+    <tr><td>overlap</td><td>${pct(d.overlap_a)}</td><td>${pct(d.overlap_b)}</td></tr>
+    <tr><td>Хаусдорф</td><td>${nf(d.hausdorff_a)} м</td><td>${nf(d.hausdorff_b)} м</td></tr>
+    <tr><td>длина Cord (BRouter ${nf(d.brouter_length_m)} м)</td><td>${nf(d.cord_length_a)} м</td><td>${nf(d.cord_length_b)} м</td></tr>
+    <tr><td>ошибка Cord</td><td>${esc(d.cord_error_a || "")}</td><td>${esc(d.cord_error_b || "")}</td></tr></table>
+    <div class="note mono">${d.points.map(p => p[0].toFixed(6) + "," + p[1].toFixed(6)).join(" → ")}</div>`;
+}
+renderTabs(); renderList(); if (cur[2].length) select(cur[2][0].id); else if (tabs[1][2].length) { cur = tabs[1]; renderTabs(); renderList(); select(cur[2][0].id); }
+</script>
+</body>
+</html>

@@ -224,6 +224,10 @@ public struct CordExtensions: Sendable, Codable, Hashable {
     public var walkingSpeedKmh: Double
     /// Grade (‰, 60 m window) from which a stretch is reported as a `steep` warning.
     public var steepWarningPermille: Double
+    /// Hysteresis (m) of the filtered ascent/descent in the route summary (`gain_m`/`loss_m`). BRouter 1.7.10
+    /// reports `filtered ascend` with 10 m. Summary only: the per-edge `gain_m`/`loss_m` in the tiles (5 m,
+    /// used by the cost model) are not affected.
+    public var ascentHysteresisM: Double
 
     public init() {
         maxSacScale = 6
@@ -241,6 +245,7 @@ public struct CordExtensions: Sendable, Codable, Hashable {
         blockFenceWall = false
         walkingSpeedKmh = 6
         steepWarningPermille = 400
+        ascentHysteresisM = 10
     }
 
     enum CodingKeys: String, CodingKey {
@@ -259,6 +264,7 @@ public struct CordExtensions: Sendable, Codable, Hashable {
         case blockFenceWall = "block_fence_wall"
         case walkingSpeedKmh = "walking_speed_kmh"
         case steepWarningPermille = "steep_warning_permille"
+        case ascentHysteresisM = "ascent_hysteresis_m"
     }
 
     public init(from decoder: Decoder) throws {
@@ -282,6 +288,7 @@ public struct CordExtensions: Sendable, Codable, Hashable {
         try get(.blockFenceWall, &blockFenceWall)
         try get(.walkingSpeedKmh, &walkingSpeedKmh)
         try get(.steepWarningPermille, &steepWarningPermille)
+        try get(.ascentHysteresisM, &ascentHysteresisM)
     }
 
     func validate() throws {
@@ -298,6 +305,7 @@ public struct CordExtensions: Sendable, Codable, Hashable {
             try req(v.isFinite && v >= 0, "cord.\(k) must be ≥ 0 (keeps the A* heuristic admissible)")
         }
         try req(walkingSpeedKmh > 0 && walkingSpeedKmh.isFinite, "cord.walking_speed_kmh must be > 0")
+        try req(ascentHysteresisM >= 0 && ascentHysteresisM.isFinite, "cord.ascent_hysteresis_m must be ≥ 0")
     }
 }
 

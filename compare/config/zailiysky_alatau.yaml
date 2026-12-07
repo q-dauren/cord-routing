@@ -1,0 +1,73 @@
+# cordcompare: Cord (cord-route) vs BRouter, Заилийский Алатау.
+# Relative paths are resolved against this file's directory.
+
+region:
+  name: zailiysky_alatau
+  bbox: [75.4, 42.6, 78.9, 43.6]          # [min_lon, min_lat, max_lon, max_lat]
+
+cord:
+  binary: ../../CordRouting/.build/release/cord-route
+  tiles: ../../pipeline/build/zailiysky_alatau
+  profile: hiking-mountain                # exact port of hiking-mountain.brf: the one to compare with BRouter
+  # Optional second Cord profile shown as an extra column/track (not used for classification).
+  alt_profile: null                       # e.g. cord-mountain
+  snap_radius_m: 300
+  concurrency: 6                          # parallel cord-route processes
+  timeout_s: 60
+
+brouter:
+  mode: local                             # local | public
+  local_url: http://127.0.0.1:17777
+  public_url: https://brouter.de
+  profile: hiking-mountain
+  concurrency: 4                          # local server threads are set in `brouter start`
+  public_delay_s: 3.0                     # pause between requests in public mode (concurrency forced to 1)
+  timeout_s: 120
+  # Local server layout (see `cordcompare brouter setup`).
+  home: ../brouter
+  version: 1.7.10
+  brf: ../../hiking-mountain.brf
+  lookups: ../../lookups.dat
+  java_heap: 1g
+  server_threads: 4
+  port: 17777
+
+cache_dir: ../cache
+runs_dir: ../runs
+
+# Profile parameter values passed to BOTH engines (cord-route --set K=V, BRouter profile:K=V).
+# Keys starting with "cord." go to Cord only. CLI --param overrides these.
+params: {}
+  # consider_elevation: 1
+  # SAC_scale_preferred: 2
+
+pairs:
+  seed: 42
+  count: 200
+  min_km: 1.0                             # straight-line distance between start and finish
+  max_km: 15.0
+  # Points are sampled along graph edges (weighted by length), so they always lie on a way.
+  highways: [path, footway, track, bridleway, steps]
+  min_ele_m: 1300                         # skip Almaty streets and foothill dachas; null to disable
+  bbox: null                              # sub-bbox for sampling; null = region.bbox
+  same_component: true                    # both points in one connected component of the Cord graph
+  pool_size: 20000                        # candidate points sampled before pairing
+
+reference_routes: ../reference_routes.yaml
+
+metrics:
+  buffer_m: 20                            # overlap: share of A's length within buffer_m of B
+  resample_m: 10                          # point spacing for Hausdorff/Fréchet
+  max_points: 4000                        # coarser spacing for longer routes (Hausdorff)
+  frechet: true                           # discrete Fréchet distance
+  frechet_max_points: 1500                # Fréchet is O(n*m): coarser spacing, error <= spacing/2
+
+# Classification. A route is "match" if all match conditions hold, else "close" if all close
+# conditions hold, else "diverge". overlap = min(cord_in_brouter, brouter_in_cord).
+classify:
+  match: {overlap_min: 0.90, length_diff_pct_max: 5, hausdorff_m_max: 150}
+  close: {overlap_min: 0.70, length_diff_pct_max: 15, hausdorff_m_max: 1000}
+
+report:
+  worst_n: 30
+  data_age_warn_days: 14
